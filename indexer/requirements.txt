@@ -1,0 +1,4 @@
+opensearch-py==2.2.0
+beautifulsoup4==4.12.2
+redis==4.5.5
+readability-lxml==0.8.1

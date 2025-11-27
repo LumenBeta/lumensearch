@@ -1,0 +1,70 @@
+version: "3.8"
+services:
+  redis:
+    image: redis:7
+    container_name: redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  opensearch:
+    image: opensearchproject/opensearch:latest
+    container_name: opensearch
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+      - bootstrap.memory_lock=true
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "9200:9200"
+      - "9600:9600"
+    volumes:
+      - os_data:/usr/share/opensearch/data
+    restart: always
+
+  crawler:
+    build: ../crawler
+    container_name: lumen_crawler
+    restart: always
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - redis
+    volumes:
+      - ../crawler/output:/app/output
+
+  indexer:
+    build: ../indexer
+    container_name: lumen_indexer
+    restart: always
+    depends_on:
+      - opensearch
+      - redis
+    environment:
+      - OPENSEARCH_HOST=opensearch
+      - OPENSEARCH_PORT=9200
+    volumes:
+      - ../crawler/output:/app/raw_html
+
+  api:
+    build: ../api
+    container_name: lumen_api
+    restart: always
+    ports:
+      - "8000:8000"
+    depends_on:
+      - opensearch
+    environment:
+      - OPENSEARCH_HOST=opensearch
+      - OPENSEARCH_PORT=9200
+
+volumes:
+  redis_data:
+  os_data:
